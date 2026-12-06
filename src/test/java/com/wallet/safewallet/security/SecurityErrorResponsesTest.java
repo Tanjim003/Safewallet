@@ -91,6 +91,11 @@ class SecurityErrorResponsesTest {
     }
 
     @Test
+    void benchPing_doesNotExistOutsideBenchProfile() throws Exception {
+        assertEquals(404, send("GET", "/api/bench/ping", null).statusCode());
+    }
+
+    @Test
     void userCallingAdminEndpoint_returns403Json() throws Exception {
         User user = User.builder().phone(USER_PHONE).role("USER").build();
         when(userRepository.findByPhone(USER_PHONE)).thenReturn(Optional.of(user));

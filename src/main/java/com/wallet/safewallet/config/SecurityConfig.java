@@ -39,6 +39,8 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
+                                // BenchController only exists in the "bench" profile; 404 otherwise
+                                "/api/bench/ping",
                                 // Error dispatch runs without our JWT auth; blocking it turns real errors (404, ...) into 401
                                 "/error"
 

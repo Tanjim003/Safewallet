@@ -1,0 +1,34 @@
+# Load-test profile: run with --spring.profiles.active=bench
+# Same app, but nothing that would distort the numbers.
+
+spring:
+  datasource:
+    # Separate database so benchmark data never mixes with dev data
+    url: jdbc:postgresql://localhost:5433/wallet_bench
+  flyway:
+    url: jdbc:postgresql://localhost:5433/wallet_bench
+  jpa:
+    show-sql: false              # printing every SQL statement under load is a bottleneck of its own
+    properties:
+      hibernate:
+        format_sql: false
+
+logging:
+  level:
+    root: WARN
+    com.wallet: WARN
+
+server:
+  tomcat:
+    mbeanregistry:
+      enabled: true              # exposes tomcat_threads_* metrics on /actuator/prometheus
+
+# k6 setup logs in hundreds of seeded users from one IP
+ratelimit:
+  auth:
+    enabled: false
+
+# Seeded wallets send many small transfers; keep the hard daily cap out of the way
+app:
+  fraud:
+    daily-transfer-limit: 100000000
