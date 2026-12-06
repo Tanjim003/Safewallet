@@ -53,6 +53,13 @@ management:
         show-details: always
         probes:
          enabled: true  #liveness and readiness
+        group:
+          # Liveness: is the JVM alive? No external checks, or an outage triggers restarts
+          liveness:
+            include: livenessState
+          # Readiness: can we serve traffic? Needs Postgres. Redis (OTP only) is left out
+          readiness:
+            include: readinessState,db
     info:
       env:
         enabled: true
