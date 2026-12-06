@@ -54,20 +54,27 @@ public class WalletService {
         try {
             User sender = userRepository.findByPhone(senderPhone)
                     .orElseThrow(() -> new RuntimeException("Sender not found !"));
-            Wallet senderWallet = walletRepository.findByUserIdWithLock(sender.getId())
-                    .orElseThrow(() -> new RuntimeException("Sender wallet not found !"));
-
             User reciver = userRepository.findByPhone(request.getRecipientPhone())
                     .orElseThrow(() -> new RuntimeException("Recipient not found !"));
-            Wallet reciverWallet = walletRepository.findByUserIdWithLock(reciver.getId())
-                    .orElseThrow(() -> new RuntimeException("Recipient wallet not found !"));
+
+            if (sender.getId().equals(reciver.getId())) {
+                throw new RuntimeException("Cannot transfer to yourself !");
+            }
+
+            // Lock both wallets in ascending user id order, whatever the transfer
+            // direction, so concurrent A->B and B->A transfers cannot deadlock.
+            Wallet senderWallet;
+            Wallet reciverWallet;
+            if (sender.getId() < reciver.getId()) {
+                senderWallet = lockWallet(sender.getId(), "Sender wallet not found !");
+                reciverWallet = lockWallet(reciver.getId(), "Recipient wallet not found !");
+            } else {
+                reciverWallet = lockWallet(reciver.getId(), "Recipient wallet not found !");
+                senderWallet = lockWallet(sender.getId(), "Sender wallet not found !");
+            }
 
             if (senderWallet.getIsFrozen() || reciverWallet.getIsFrozen()) {
                 throw new RuntimeException("One of the wallets is frozen !");
-            }
-
-            if (senderPhone.equals(request.getRecipientPhone())) {
-                throw new RuntimeException("Cannot transfer to yourself !");
             }
 
             if (senderWallet.getBalance().compareTo(request.getAmount()) < 0) {
@@ -130,6 +137,11 @@ public class WalletService {
         } finally {
             sample.stop(metricsService.transferTimer);
         }
+    }
+
+    private Wallet lockWallet(Long userId, String notFoundMessage) {
+        return walletRepository.findByUserIdWithLock(userId)
+                .orElseThrow(() -> new RuntimeException(notFoundMessage));
     }
 
     private String generateIdempotencyKey(Long senderId, Long reciverId, BigDecimal amount){
