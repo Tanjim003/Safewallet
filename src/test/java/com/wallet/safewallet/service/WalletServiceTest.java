@@ -1,6 +1,8 @@
 package com.wallet.safewallet.service;
 
 import com.wallet.safewallet.dto.SendMoneyRequest;
+import com.wallet.safewallet.dto.TransferResponse;
+import com.wallet.safewallet.entity.Transaction;
 import com.wallet.safewallet.entity.User;
 import com.wallet.safewallet.entity.Wallet;
 import com.wallet.safewallet.repository.TransactionRepository;
@@ -19,6 +21,7 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
@@ -54,6 +57,12 @@ class WalletServiceTest {
         when(userRepository.findByPhone(HIGH_PHONE)).thenReturn(Optional.of(highUser));
         when(walletRepository.findByUserIdWithLock(1L)).thenReturn(Optional.of(wallet(10L, 1L)));
         when(walletRepository.findByUserIdWithLock(2L)).thenReturn(Optional.of(wallet(20L, 2L)));
+        // Like JPA with an IDENTITY id: save returns the entity with its generated id
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> {
+            Transaction t = inv.getArgument(0);
+            t.setId(99L);
+            return t;
+        });
     }
 
     private static Wallet wallet(Long id, Long userId) {
@@ -105,6 +114,21 @@ class WalletServiceTest {
 
         assertEquals(new BigDecimal("900.00"), high.getBalance());
         assertEquals(new BigDecimal("1100.00"), low.getBalance());
+    }
+
+    @Test
+    @DisplayName("Transfer returns a TransferResponse with id, recipient and new balance")
+    void transfer_returnsResponse() {
+        stubUsersAndWallets();
+
+        TransferResponse res = walletService.sendMoney(LOW_PHONE, request(HIGH_PHONE));
+
+        assertEquals(99L, res.transactionId());
+        assertEquals(HIGH_PHONE, res.recipientPhone());
+        assertEquals(new BigDecimal("100.00"), res.amount());
+        assertEquals(new BigDecimal("900.00"), res.balanceAfter());
+        assertEquals("SUCCESS", res.status());
+        assertNotNull(res.createdAt());
     }
 
     @Test

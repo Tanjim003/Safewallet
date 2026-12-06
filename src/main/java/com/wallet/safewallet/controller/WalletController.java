@@ -2,6 +2,7 @@ package com.wallet.safewallet.controller;
 
 import com.wallet.safewallet.dto.ApiResponseDTO;
 import com.wallet.safewallet.dto.SendMoneyRequest;
+import com.wallet.safewallet.dto.TransferResponse;
 import com.wallet.safewallet.entity.Transaction;
 import com.wallet.safewallet.payment.PaymentRequest;
 import com.wallet.safewallet.service.PaymentService;
@@ -31,12 +32,12 @@ public class WalletController {
     }
 
     @PostMapping("/send")
-    public ResponseEntity<ApiResponseDTO<Void>> sendMoney(@Valid @RequestBody SendMoneyRequest request){
+    public ResponseEntity<ApiResponseDTO<TransferResponse>> sendMoney(@Valid @RequestBody SendMoneyRequest request){
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String senderPhone = auth.getName();
-        walletService.sendMoney(senderPhone, request);
-        return ResponseEntity.ok(ApiResponseDTO.ok("Transfer Successful"));
+        TransferResponse result = walletService.sendMoney(senderPhone, request);
+        return ResponseEntity.ok(ApiResponseDTO.ok("Transfer Successful", result));
 
     }
 

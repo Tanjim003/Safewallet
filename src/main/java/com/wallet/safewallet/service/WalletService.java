@@ -1,6 +1,7 @@
 package com.wallet.safewallet.service;
 
 import com.wallet.safewallet.dto.SendMoneyRequest;
+import com.wallet.safewallet.dto.TransferResponse;
 import com.wallet.safewallet.entity.Transaction;
 import com.wallet.safewallet.entity.TransactionType;
 import com.wallet.safewallet.entity.User;
@@ -47,7 +48,7 @@ public class WalletService {
     }
 
     @Transactional
-    public void sendMoney(String senderPhone, SendMoneyRequest request) {
+    public TransferResponse sendMoney(String senderPhone, SendMoneyRequest request) {
         // Start timing the transfer
         Timer.Sample sample = Timer.start(meterRegistry);
 
@@ -125,11 +126,20 @@ public class WalletService {
             }
 
             // Save transaction and update daily totals
-            transactionRepository.save(transaction);
+            // IDENTITY id: the INSERT runs on save, so the returned entity already has its id
+            Transaction saved = transactionRepository.save(transaction);
             fraudDetectionService.updateDailyTotal(senderWallet.getId(), request.getAmount());
 
             // Increment success counter
             metricsService.transferCounter.increment();
+
+            return new TransferResponse(
+                    saved.getId(),
+                    reciver.getPhone(),
+                    saved.getAmount(),
+                    senderWallet.getBalance(),
+                    saved.getStatus(),
+                    saved.getCreatedAt());
 
         } catch (DailyLimitExceededException e) {
             metricsService.fraudBlockCounter.increment();
