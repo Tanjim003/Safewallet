@@ -43,7 +43,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             // Fetch the user's real role from the database
             User user = userRepository.findByPhone(phone).orElse(null);
-            String role = (user != null) ? user.getRole() : "USER";
+            if (user == null) {
+                // Valid token but the account is gone: fail closed with 401
+                SecurityContextHolder.clearContext();
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User no longer exists");
+                return;
+            }
+            String role = user.getRole();
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
