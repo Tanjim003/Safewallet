@@ -1,5 +1,6 @@
 package com.wallet.safewallet.config;
 
+import com.wallet.safewallet.security.JsonAuthErrorHandler;
 import com.wallet.safewallet.security.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -16,6 +17,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final JsonAuthErrorHandler jsonAuthErrorHandler;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception{
@@ -34,12 +36,17 @@ public class SecurityConfig {
                                 "/v3/api-docs",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                // Error dispatch runs without our JWT auth; blocking it turns real errors (404, ...) into 401
+                                "/error"
 
                         ).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                          .anyRequest().authenticated()
                 )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(jsonAuthErrorHandler)
+                        .accessDeniedHandler(jsonAuthErrorHandler))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
 

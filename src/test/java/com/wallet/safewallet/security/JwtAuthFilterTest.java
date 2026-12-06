@@ -15,12 +15,16 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -31,6 +35,7 @@ class JwtAuthFilterTest {
 
     @Mock private JwtUtil jwtUtil;
     @Mock private UserRepository userRepository;
+    @Mock private AuthenticationEntryPoint authenticationEntryPoint;
 
     @InjectMocks
     private JwtAuthFilter jwtAuthFilter;
@@ -58,13 +63,13 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    @DisplayName("Valid token for a deleted user returns 401 and stops the chain")
-    void missingUser_returns401() throws Exception {
+    @DisplayName("Valid token for a deleted user goes to the 401 entry point and stops the chain")
+    void missingUser_delegatesToEntryPoint() throws Exception {
         when(userRepository.findByPhone(PHONE)).thenReturn(Optional.empty());
 
         jwtAuthFilter.doFilter(request, response, chain);
 
-        assertEquals(401, response.getStatus());
+        verify(authenticationEntryPoint).commence(eq(request), eq(response), any(AuthenticationException.class));
         assertNull(chain.getRequest(), "filter chain must not continue");
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
