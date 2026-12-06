@@ -37,6 +37,16 @@ jwt:
 
 server:
   port: 8080
+  # Behind Render's proxy: take the client IP from X-Forwarded-For, trusted only
+  # from private-range proxies. Without it every user shares the proxy IP (rate limit).
+  forward-headers-strategy: native
+
+# Per-IP limit on login/register/verify-otp (AuthRateLimitFilter)
+ratelimit:
+  auth:
+    enabled: true
+    capacity: 10
+    refill-period-seconds: 60
 
 logging:
   level:
