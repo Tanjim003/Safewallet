@@ -37,6 +37,16 @@ jwt:
 
 server:
   port: 8080
+  # Behind Render's proxy: take the client IP from X-Forwarded-For, trusted only
+  # from private-range proxies. Without it every user shares the proxy IP (rate limit).
+  forward-headers-strategy: native
+
+# Per-IP limit on login/register/verify-otp (AuthRateLimitFilter)
+ratelimit:
+  auth:
+    enabled: true
+    capacity: 10
+    refill-period-seconds: 60
 
 logging:
   level:
@@ -53,6 +63,13 @@ management:
         show-details: always
         probes:
          enabled: true  #liveness and readiness
+        group:
+          # Liveness: is the JVM alive? No external checks, or an outage triggers restarts
+          liveness:
+            include: livenessState
+          # Readiness: can we serve traffic? Needs Postgres. Redis (OTP only) is left out
+          readiness:
+            include: readinessState,db
     info:
       env:
         enabled: true

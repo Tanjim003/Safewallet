@@ -1,6 +1,7 @@
 package com.wallet.safewallet.service;
 
 import com.wallet.safewallet.dto.SendMoneyRequest;
+import com.wallet.safewallet.dto.TransferResponse;
 import com.wallet.safewallet.entity.Transaction;
 import com.wallet.safewallet.entity.TransactionType;
 import com.wallet.safewallet.entity.User;
@@ -47,27 +48,34 @@ public class WalletService {
     }
 
     @Transactional
-    public void sendMoney(String senderPhone, SendMoneyRequest request) {
+    public TransferResponse sendMoney(String senderPhone, SendMoneyRequest request) {
         // Start timing the transfer
         Timer.Sample sample = Timer.start(meterRegistry);
 
         try {
             User sender = userRepository.findByPhone(senderPhone)
                     .orElseThrow(() -> new RuntimeException("Sender not found !"));
-            Wallet senderWallet = walletRepository.findByUserIdWithLock(sender.getId())
-                    .orElseThrow(() -> new RuntimeException("Sender wallet not found !"));
-
             User reciver = userRepository.findByPhone(request.getRecipientPhone())
                     .orElseThrow(() -> new RuntimeException("Recipient not found !"));
-            Wallet reciverWallet = walletRepository.findByUserIdWithLock(reciver.getId())
-                    .orElseThrow(() -> new RuntimeException("Recipient wallet not found !"));
+
+            if (sender.getId().equals(reciver.getId())) {
+                throw new RuntimeException("Cannot transfer to yourself !");
+            }
+
+            // Lock both wallets in ascending user id order, whatever the transfer
+            // direction, so concurrent A->B and B->A transfers cannot deadlock.
+            Wallet senderWallet;
+            Wallet reciverWallet;
+            if (sender.getId() < reciver.getId()) {
+                senderWallet = lockWallet(sender.getId(), "Sender wallet not found !");
+                reciverWallet = lockWallet(reciver.getId(), "Recipient wallet not found !");
+            } else {
+                reciverWallet = lockWallet(reciver.getId(), "Recipient wallet not found !");
+                senderWallet = lockWallet(sender.getId(), "Sender wallet not found !");
+            }
 
             if (senderWallet.getIsFrozen() || reciverWallet.getIsFrozen()) {
                 throw new RuntimeException("One of the wallets is frozen !");
-            }
-
-            if (senderPhone.equals(request.getRecipientPhone())) {
-                throw new RuntimeException("Cannot transfer to yourself !");
             }
 
             if (senderWallet.getBalance().compareTo(request.getAmount()) < 0) {
@@ -118,11 +126,20 @@ public class WalletService {
             }
 
             // Save transaction and update daily totals
-            transactionRepository.save(transaction);
+            // IDENTITY id: the INSERT runs on save, so the returned entity already has its id
+            Transaction saved = transactionRepository.save(transaction);
             fraudDetectionService.updateDailyTotal(senderWallet.getId(), request.getAmount());
 
             // Increment success counter
             metricsService.transferCounter.increment();
+
+            return new TransferResponse(
+                    saved.getId(),
+                    reciver.getPhone(),
+                    saved.getAmount(),
+                    senderWallet.getBalance(),
+                    saved.getStatus(),
+                    saved.getCreatedAt());
 
         } catch (DailyLimitExceededException e) {
             metricsService.fraudBlockCounter.increment();
@@ -130,6 +147,11 @@ public class WalletService {
         } finally {
             sample.stop(metricsService.transferTimer);
         }
+    }
+
+    private Wallet lockWallet(Long userId, String notFoundMessage) {
+        return walletRepository.findByUserIdWithLock(userId)
+                .orElseThrow(() -> new RuntimeException(notFoundMessage));
     }
 
     private String generateIdempotencyKey(Long senderId, Long reciverId, BigDecimal amount){

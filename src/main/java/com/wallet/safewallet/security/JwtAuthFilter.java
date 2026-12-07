@@ -8,9 +8,11 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -26,6 +28,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
    private final JwtUtil  jwtUtil;
    private final UserRepository userRepository;
+   private final AuthenticationEntryPoint authenticationEntryPoint;
 
 
     @Override
@@ -44,9 +47,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             // Fetch the user's real role from the database
             User user = userRepository.findByPhone(phone).orElse(null);
             if (user == null) {
-                // Valid token but the account is gone: fail closed with 401
+                // Valid token but the account is gone: fail closed with 401.
+                // Write the 401 directly; sendError would go through /error and lose it.
                 SecurityContextHolder.clearContext();
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User no longer exists");
+                authenticationEntryPoint.commence(request, response,
+                        new BadCredentialsException("User no longer exists"));
                 return;
             }
             String role = user.getRole();
