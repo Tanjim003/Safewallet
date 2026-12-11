@@ -1,0 +1,12 @@
+# Connects Grafana to Prometheus at startup, so there is nothing to click in the UI.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090   # service name inside the compose network
+    isDefault: true
+    jsonData:
+      timeInterval: 5s            # matches scrape_interval in monitoring/prometheus.yml
