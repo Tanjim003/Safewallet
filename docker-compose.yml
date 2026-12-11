@@ -33,6 +33,38 @@ services:
       timeout: 5s
       retries: 5
 
+  # Monitoring for load tests. Only starts with: docker compose --profile monitoring up -d
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: safewallet_prometheus
+    profiles: ["monitoring"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver   # lets k6 push its results (-o experimental-prometheus-rw)
+    ports:
+      - "127.0.0.1:9090:9090"                # localhost only
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Docker Desktop has this name already; Linux needs it
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: safewallet_grafana
+    profiles: ["monitoring"]
+    depends_on:
+      - prometheus
+    environment:
+      # Local only (bound to 127.0.0.1): open without a login. Never do this on a server.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
 volumes:
   postgres_data:
   redis_data:

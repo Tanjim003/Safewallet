@@ -12,6 +12,8 @@ then compare the stack baseline with a minimal Go service.
 
 `/api/bench/ping` exists only with the `bench` profile.
 
+To watch a run live in Grafana (Prometheus + Grafana, what to look at), see `MONITORING.md`.
+
 ## One-time setup
 
 ```bash

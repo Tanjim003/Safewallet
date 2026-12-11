@@ -23,6 +23,15 @@ server:
     mbeanregistry:
       enabled: true              # exposes tomcat_threads_* metrics on /actuator/prometheus
 
+# Export latency buckets so Prometheus can compute p95/p99 (histogram_quantile).
+# Without them only count, sum and max are exported: averages, no percentiles.
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true      # whole request, as Tomcat sees it
+        wallet.transfers.latency: true  # sendMoney only, without filters and JWT
+
 # k6 setup logs in hundreds of seeded users from one IP
 ratelimit:
   auth:

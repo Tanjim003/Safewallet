@@ -1,0 +1,17 @@
+# Prometheus for local load tests: pulls SafeWallet's metrics every 5 s.
+# Start: docker compose --profile monitoring up -d   UI: http://localhost:9090
+
+global:
+  # Default is 1m: a 60 s k6 run would give one data point. 5 s gives ~12 per minute.
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: safewallet
+    metrics_path: /actuator/prometheus
+    static_configs:
+      # The app runs on the host (loadtest/run-app.sh), not in Docker.
+      # host.docker.internal is how a container reaches the host machine.
+      - targets: ["host.docker.internal:8080"]
+
+# k6 results are pushed in, not pulled: see --web.enable-remote-write-receiver
+# in docker-compose.yml and loadtest/MONITORING.md.
