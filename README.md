@@ -158,7 +158,7 @@ Every pull request runs the tests. A push to `main` runs them again and deploys 
 
 **Known limitations**
 
-- Withdrawals and top-ups do not lock the wallet row yet, so simultaneous withdrawals can pay out more than the balance. Transfers are not affected by each other. This is the next fix.
+- Withdrawals and top-ups do not lock the wallet row yet, so one that overlaps another withdrawal or a transfer can leave a wrong balance or pay out too much. Transfers do lock both wallets. This is the next fix.
 - On the live site Redis is currently unavailable, so new accounts cannot be verified there. The API docs work, and the full flow works locally.
 - Payments use a fake provider and OTPs go to the log. No real money or SMS is involved.
 - Some expected errors, such as a wrong password, return `500` instead of a `4xx` status.
